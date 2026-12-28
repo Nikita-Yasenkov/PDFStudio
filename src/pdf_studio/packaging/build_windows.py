@@ -114,6 +114,7 @@ def pyinstaller_args(name: str, dist: str, work: str, clean: bool = True) -> Lis
         "--specpath", work,
         "--hidden-import", "PyQt6.QtSvg",
         "--hidden-import", "PyQt6.QtNetwork",
+        "--hidden-import", "PyQt6.QtPrintSupport",
         "--collect-submodules", "pdf_studio",
         "--collect-binaries", "pymupdf",
         "--collect-data", "pymupdf",

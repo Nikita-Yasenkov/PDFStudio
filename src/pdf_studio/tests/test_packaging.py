@@ -17,6 +17,8 @@ def test_shared_pyinstaller_args(tmp_path):
     assert "--windowed" in args and "--noupx" in args
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"torch", "pdf_studio.tests"} <= excluded
+    hidden = {args[i + 1] for i, a in enumerate(args) if a == "--hidden-import"}
+    assert {"PyQt6.QtSvg", "PyQt6.QtNetwork", "PyQt6.QtPrintSupport"} <= hidden
 
 
 def test_windows_version_resource(tmp_path):

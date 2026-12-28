@@ -8,8 +8,8 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtCore import QEvent, QItemSelectionModel, QPoint, QSize, Qt
 from PyQt6.QtGui import QAction, QActionGroup, QGuiApplication, QKeySequence
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QMenu,
-                             QSizePolicy, QSplitter, QStackedWidget, QTabBar,
+from PyQt6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
+                             QProgressDialog, QSizePolicy, QSplitter, QStackedWidget, QTabBar,
                              QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME
@@ -206,6 +206,8 @@ class MainWindow(QMainWindow):
           "Save changes to the current document")
         A("save_as", "Save &As…", lambda: self.save_as(), "Ctrl+Shift+S", "save-as",
           "Save the document under a new name")
+        A("print", "&Print…", lambda: self.print_document(), QKeySequence.StandardKey.Print,
+          "printer", "Print the current document")
         A("close", "&Close Tab", lambda: self.close_view(), QKeySequence.StandardKey.Close,
           "close", "Close the current document")
         A("close_all", "Close &All", self.close_all, "Ctrl+Shift+W", None,
@@ -340,6 +342,8 @@ class MainWindow(QMainWindow):
         m.addAction(self.actions["save"])
         m.addAction(self.actions["save_as"])
         m.addSeparator()
+        m.addAction(self.actions["print"])
+        m.addSeparator()
         m.addAction(self.actions["close"])
         m.addAction(self.actions["close_all"])
         m.addSeparator()
@@ -417,6 +421,7 @@ class MainWindow(QMainWindow):
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         tb.addAction(self.actions["open"])
         tb.addAction(self.actions["save"])
+        tb.addAction(self.actions["print"])
         tb.addSeparator()
         tb.addAction(self.actions["undo"])
         tb.addAction(self.actions["redo"])
@@ -1171,6 +1176,69 @@ class MainWindow(QMainWindow):
         return True
 
     # ---------------------------------------------------------------- tools
+    # ------------------------------------------------------------------ print
+    def _commit_inline_editors(self, view: DocumentView) -> None:
+        """Finish any open text-box or note editor so its text is printed.
+        (They also commit on focus-out, but only on the next event-loop turn.)"""
+        from .annotation_editors import FreeTextEditor, NotePopup
+        for editor in view.findChildren(FreeTextEditor) + view.findChildren(NotePopup):
+            if not editor._done:
+                editor.commit()
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+        QApplication.processEvents()
+
+    def print_document(self, view: Optional[DocumentView] = None) -> bool:
+        """Print the live document (unsaved edits included; nothing is saved)."""
+        view = view or self.view
+        if view is None:
+            return False
+        from .dialogs.print_dialog import PrintDialog
+        from .print_job import PrintError, print_document
+        from ..core.page_ranges import PageRangeError
+
+        self._commit_inline_editors(view)
+        doc = view.session.doc
+        current = view.current_page
+        dlg = PrintDialog(self, doc, current)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return False
+        opts = dlg.options()
+        printer = dlg.printer()
+        name = printer.printerName() or "the printer"
+        total = len(dlg.selected_pages()) * (1 if printer.supportsMultipleCopies()
+                                             else opts.copies)
+        progress = QProgressDialog("Printing…", "Cancel", 0, total, self)
+        progress.setWindowTitle("Print")
+        progress.setWindowModality(Qt.WindowModality.WindowModal)
+        progress.setMinimumDuration(0)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.setValue(0)
+
+        def on_progress(done: int, count: int) -> bool:
+            progress.setMaximum(count)
+            progress.setValue(done)
+            progress.setLabelText(f"Printing page {min(done + 1, count)} of {count}…")
+            QApplication.processEvents()
+            return not progress.wasCanceled()
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            result = print_document(printer, doc, opts, current, on_progress)
+        except (PrintError, PageRangeError) as exc:
+            QApplication.restoreOverrideCursor()
+            progress.close()
+            prompts.show_error(self, "Could not print", str(exc))
+            return False
+        QApplication.restoreOverrideCursor()
+        progress.close()
+        if result.cancelled:
+            view.toast("Printing cancelled")
+            return False
+        n = result.printed
+        view.toast(f"Sent {n} page{'s' if n != 1 else ''} to {name}")
+        return True
+
     def set_tool(self, name: str) -> None:
         v = self.view
         if v is not None:
@@ -1403,7 +1471,7 @@ class MainWindow(QMainWindow):
         for key in ("toggle_sidebar", "show_pages", "show_outline", "show_search", "find",
                     "find_next", "find_prev", "rotate_right", "rotate_left", "duplicate_page",
                     "insert_blank_after", "insert_blank_before", "insert_blank_end",
-                    "insert_pdf", "extract_pages", "split_document"):
+                    "insert_pdf", "extract_pages", "split_document", "print"):
             self.actions[key].setEnabled(has_doc)
         self._update_page_actions()
         self.tab_strip.setVisible(self.tabs.count() > 0)
