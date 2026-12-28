@@ -142,6 +142,15 @@ documents. These changes can be undone like any other edit.
 
 ![Dark theme: multi-selected thumbnails and the Insert pages dialog](docs/screenshots/organize.png)
 
+### Print
+
+**Print** (**Ctrl+P**) with a live preview: page ranges like 1-3, 5, odd or
+even pages, reverse order, fit, actual size or shrink oversized pages,
+auto-rotate, grayscale, and with or without annotations. Pages print as they
+look on screen, including signatures, stamps and changes you haven't saved
+yet. **Printer properties…** opens the system options for duplex and paper
+trays.
+
 ### Read
 
 The viewer offers continuous, single-page and two-page views, smooth zoom,
@@ -168,7 +177,6 @@ and dark themes are included, and it opens password-protected PDFs.
 - OCR for scanned documents,
 - filling in or creating PDF forms,
 - certificate-based digital signatures and e-signature workflows,
-- printing,
 - exporting to Word or Excel,
 - mobile apps.
 
@@ -190,6 +198,7 @@ where the table says Ctrl. The most used:
 | Note / Text box / Draw | N / T / P | Rectangle / Ellipse / Line / Arrow | R / O / L / A |
 | Edit text / Redact / Image / Sign | E / X / G / S | Rotate right / left | Ctrl+R / Ctrl+Shift+R |
 | Pan temporarily | hold Space | Sidebar / dark theme | F4 / Ctrl+Shift+L |
+| Print | Ctrl+P | Close tab | Ctrl+W |
 
 ## Build from source
 
