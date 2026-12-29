@@ -2,6 +2,19 @@
 
 Each version's section below becomes the notes of its GitHub release.
 
+## Unreleased
+
+- **Print:** **File → Print…**, **Ctrl+P** (**⌘P** on a Mac) or the printer
+  button opens a print dialog with a live preview. Choose the printer and the
+  number of copies, print all pages, the current page or a range like
+  `1-3, 5, 8-`, odd or even pages only, or in reverse order. Pages can fit the
+  paper, print at actual size or shrink only when too large, and landscape
+  pages turn to fit the sheet. You can print in grayscale, leave out
+  annotations, or use high quality (600 dpi). Pages print as they look on
+  screen, so signatures, stamps and changes you haven't saved yet are
+  included. Printing never saves the file. Duplex, paper trays and other
+  printer settings are under **Printer properties…**.
+
 ## 0.2.0
 
 - **Edit text in any language:** text you type with **Edit Text** in Russian or

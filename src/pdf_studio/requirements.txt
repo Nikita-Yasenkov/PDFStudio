@@ -1,6 +1,8 @@
 # PDF Studio runtime dependencies (tested versions in comments)
-PyQt6>=6.6        # tested 6.11.0
-pymupdf>=1.24     # tested 1.28.2
+# Upper bounds match pyproject.toml: PyQt6 6.12 / Qt 6.12 and PyMuPDF 2.1+
+# are not supported yet (annotation tests fail with them).
+PyQt6>=6.6,<6.12      # tested 6.11.0 (with PyQt6-Qt6 6.11.2; PyQt6 6.11 requires PyQt6-Qt6 <6.12)
+pymupdf>=1.24,<2.1    # tested 1.28.2 locally, 2.0 in CI
 
 # development / packaging
 # pytest>=8.0     # tested 9.1.1

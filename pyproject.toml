@@ -10,9 +10,12 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+# Upper bounds: the newest versions CI has passed with. PyQt6 6.12 (Qt 6.12)
+# and PyMuPDF 2.1+ change annotation geometry the tests rely on; raise the
+# caps once that is fixed. PyQt6 6.11 itself pins PyQt6-Qt6 <6.12.
 dependencies = [
-    "PyQt6>=6.6",
-    "pymupdf>=1.24",
+    "PyQt6>=6.6,<6.12",
+    "pymupdf>=1.24,<2.1",
 ]
 
 [project.optional-dependencies]
