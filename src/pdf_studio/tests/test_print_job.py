@@ -367,7 +367,9 @@ def test_render_preview(doc, qapp):
 
 
 def test_preview_follows_options(doc, qapp):
-    layout = QPrinter(QPrinter.PrinterMode.HighResolution).pageLayout()
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)   # no installed printer needed
+    layout = printer.pageLayout()
 
     def raw(**kw):
         img = render_preview(doc, PrintOptions(**kw), layout, 0, 400)

@@ -21,6 +21,47 @@ def doc(qapp, sample_pdf):
     d.close()
 
 
+class FakePrinterInfo:
+    """Stands in for an installed printer (CI runners may have none)."""
+
+    def __init__(self, name: str):
+        self._name = name
+
+    def printerName(self) -> str:  # noqa: N802
+        return self._name
+
+    def isNull(self) -> bool:  # noqa: N802
+        return False
+
+
+FAKE_PRINTERS = [FakePrinterInfo("Test Printer A"), FakePrinterInfo("Test Printer B")]
+
+
+def pdf_printer_for(info) -> QPrinter:
+    """A PDF-output QPrinter for a fake printer; ``fake_name`` records which."""
+    p = QPrinter(QPrinter.PrinterMode.HighResolution)
+    p.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    p.fake_name = info.printerName() if info is not None else None
+    return p
+
+
+@pytest.fixture
+def real_printers():
+    """Request this to see the machine's real printers instead of the fakes."""
+
+
+@pytest.fixture(autouse=True)
+def fake_printers(monkeypatch, request):
+    """Two installed printers, whatever the machine has. Tests of real
+    discovery (``real_printers``) and of the no-printers state opt out."""
+    if "real_printers" in request.fixturenames:
+        return None
+    monkeypatch.setattr(QPrinterInfo, "availablePrinters", staticmethod(lambda: FAKE_PRINTERS))
+    monkeypatch.setattr(QPrinterInfo, "defaultPrinter", staticmethod(lambda: FAKE_PRINTERS[0]))
+    monkeypatch.setattr(PrintDialog, "_make_printer", staticmethod(pdf_printer_for))
+    return FAKE_PRINTERS
+
+
 @pytest.fixture(autouse=True)
 def no_native_dialog(monkeypatch):
     """Fail loudly if anything tries to open the system print dialog."""
@@ -250,21 +291,40 @@ def test_auto_orientation_follows_first_selected_page(dlg):
     assert dlg.printer().pageLayout().orientation().name == "Landscape"
 
 
-def test_changing_printer_rebuilds_it_and_keeps_options(doc, monkeypatch):
-    infos = list(QPrinterInfo.availablePrinters())
-    if len(infos) < 2:
-        pytest.skip("needs two installed printers")
+def test_default_printer_selected(dlg):
+    assert dlg.has_printers() and dlg.print_button.isEnabled()
+    assert [dlg.printer_combo.itemText(i) for i in range(dlg.printer_combo.count())]         == ["Test Printer A", "Test Printer B"]
+    assert dlg.printer_combo.currentText() == "Test Printer A"
+    assert dlg._printer.fake_name == "Test Printer A"
+    assert dlg.no_printers.isHidden()
+
+
+def test_changing_printer_rebuilds_it_and_keeps_options(dlg):
+    dlg.grayscale.setChecked(True)
+    old = dlg._printer
+    dlg.printer_combo.setCurrentIndex(1)
+    assert dlg._printer is not old
+    assert dlg._printer.fake_name == "Test Printer B"
+    assert dlg.options().grayscale is True
+    assert dlg.printer() is dlg._printer
+
+
+def test_real_printer_discovery(doc, real_printers):
+    """With the machine's real printers (none on some CI runners) the dialog
+    opens, and Print is enabled exactly when a printer exists."""
     d = PrintDialog(None, doc, 0)
-    d.grayscale.setChecked(True)
-    old = d._printer
-    other = (d.printer_combo.currentIndex() + 1) % d.printer_combo.count()
-    d.printer_combo.setCurrentIndex(other)
-    assert d._printer is not old
-    assert d._printer.printerName() == infos[other].printerName()
-    assert d.options().grayscale is True
+    try:
+        installed = bool(QPrinterInfo.availablePrinters())
+        assert d.has_printers() is installed
+        assert d.print_button.isEnabled() is installed
+        assert d.no_printers.isHidden() is installed
+        assert d.options() == PrintOptions()
+    finally:
+        d.reject()
 
 
 def test_no_printers(doc, monkeypatch):
+    """On purpose: no printers installed (e.g. the macOS CI runner)."""
     monkeypatch.setattr(QPrinterInfo, "availablePrinters", staticmethod(lambda: []))
     monkeypatch.setattr(QPrinterInfo, "defaultPrinter", staticmethod(lambda: QPrinterInfo()))
     d = PrintDialog(None, doc, 0)

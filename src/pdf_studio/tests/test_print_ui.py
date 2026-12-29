@@ -8,7 +8,7 @@ import pymupdf as fitz  # test helper only: inspects the printed PDF
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeySequence
-from PyQt6.QtPrintSupport import QPrinter
+from PyQt6.QtPrintSupport import QPrinter, QPrinterInfo
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QDialog, QProgressDialog, QToolBar
 
@@ -20,6 +20,7 @@ from pdf_studio.tests.conftest import pump
 from pdf_studio.ui import icons as icons_mod
 from pdf_studio.ui import main_window as mw
 from pdf_studio.ui.dialogs.print_dialog import PrintDialog
+from pdf_studio.tests.test_print_dialog import FAKE_PRINTERS, pdf_printer_for
 
 STAMP_RECT = Rect(60, 60, 220, 102)
 
@@ -44,6 +45,10 @@ def accept_print(monkeypatch, tmp_path):
             self.r_custom.setChecked(True)
         return QDialog.DialogCode.Accepted
 
+    # behave the same whether or not the machine has printers (CI may have none)
+    monkeypatch.setattr(QPrinterInfo, "availablePrinters", staticmethod(lambda: FAKE_PRINTERS))
+    monkeypatch.setattr(QPrinterInfo, "defaultPrinter", staticmethod(lambda: FAKE_PRINTERS[0]))
+    monkeypatch.setattr(PrintDialog, "_make_printer", staticmethod(pdf_printer_for))
     monkeypatch.setattr(PrintDialog, "exec", fake_exec)
     monkeypatch.setattr(PrintDialog, "printer", lambda self: pdf_printer(out["path"]))
     monkeypatch.setattr(PrintDialog, "_run_native_dialog",
