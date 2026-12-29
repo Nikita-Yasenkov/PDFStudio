@@ -156,3 +156,37 @@ def test_annotations_survive_save_and_reopen(sample_pdf, tmp_path):
     notes = [x for x in again.annotations(0) if x.kind == K.NOTE]
     assert notes and notes[0].contents == "persist me" and notes[0].id == a.id
     again.close()
+
+
+# PyMuPDF 2.3 changed Annot.rect (shapes exclude /RD; ink, lines and markup
+# warn and fall back to bounds). The model must read the same on every version.
+@pytest.mark.parametrize("kind", [K.RECTANGLE, K.ELLIPSE])
+@pytest.mark.parametrize("width", [1.0, 4.0])
+@pytest.mark.parametrize("page", [0, 5])          # page 6 is stored with /Rotate 90
+def test_shape_box_is_exact_and_stable(doc, kind, width, page):
+    box = Rect(100, 120, 200, 200)
+    a = doc.add_annotation(page, AnnotationModel(kind, box, color=(0, 0, 1), width=width))
+    assert a.rect.as_tuple() == pytest.approx(box.as_tuple(), abs=0.01)
+    # property-only edits must not shrink or grow the shape
+    for opacity in (0.5, 0.8, 1.0):
+        a = doc.update_annotation(page, a.id, a.with_changes(opacity=opacity))
+        assert a.rect.as_tuple() == pytest.approx(box.as_tuple(), abs=0.01)
+    # each move is exact (nudging by 1 pt three times moves 3 pt)
+    for _ in range(3):
+        a = doc.update_annotation(page, a.id, a.translated(1, 0))
+    assert a.rect.as_tuple() == pytest.approx((103, 120, 203, 200), abs=0.01)
+    assert doc.annotations(page)[-1].rect == a.rect
+
+
+def test_no_annot_rect_fallback_warnings(doc):
+    import warnings
+    doc.add_annotation(0, AnnotationModel(K.INK, Rect(0, 0, 0, 0), color=(1, 0, 0),
+                                          strokes=((Point(100, 500), Point(150, 520)),)))
+    doc.add_annotation(0, AnnotationModel(K.LINE, Rect(0, 0, 0, 0), color=(1, 0, 0),
+                                          strokes=((Point(100, 600), Point(250, 650)),)))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        listed = doc.annotations(0) + doc.annotations(2)    # page 3 has a highlight
+    assert not [w for w in caught if "Annot.rect" in str(w.message)]
+    ink = next(a for a in listed if a.kind == K.INK)
+    assert ink.rect.contains(Point(125, 510))
