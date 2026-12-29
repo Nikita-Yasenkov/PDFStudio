@@ -114,3 +114,17 @@ def test_dropping_pdf_files_on_thumbnails_inserts_them(window, sample_pdf, fixtu
     assert "Plain page 1" in v.session.doc.page_text(0)
     window.actions["undo"].trigger()
     assert v.page_count == 12
+
+
+def test_close_right_after_structure_change_does_not_refit(window, sample_pdf):
+    """A structure change queues a refit; closing the tab before the event
+    loop runs must not let it touch the closed document."""
+    window.open_path(sample_pdf)
+    v = window.view
+    window.actions["insert_blank_end"].trigger()          # STRUCTURE event -> queued refit
+    assert v._refit_timer.isActive()
+    v.session.stack.set_clean()                           # close without a save prompt
+    assert window.close_view(v)
+    assert not v._refit_timer.isActive()
+    pump(50)                                              # a slot error would fail the test
+    v._refit()                                            # direct call is a no-op too
