@@ -146,12 +146,15 @@ def model_from_annot(page: fitz.Page, annot: fitz.Annot, index: int,
     width = float(border.get("width", 1.0) or 0.0)
     if width < 0:
         width = 1.0
-    unrot_rect = fitz.Rect(annot.rect)
+    unrot_rect = annot_box(page, annot)
     if kind in (K.RECTANGLE, K.ELLIPSE):
         # /Rect includes the stroke (/RD); the model holds the drawn shape box,
-        # which is also what set_rect() expects.
+        # which is also what set_rect() expects. PyMuPDF 2.3+ already returns
+        # that box, 1.x the full /Rect: only subtract /RD from the full one.
         rd = _rd(doc, annot)
-        if rd is not None:
+        stored = _stored_size(doc, annot)
+        is_full = stored is not None and abs(unrot_rect.width - stored[0]) < 0.01             and abs(unrot_rect.height - stored[1]) < 0.01
+        if rd is not None and is_full:
             l, t, r_, b = rd
             inner = fitz.Rect(unrot_rect.x0 + l, unrot_rect.y0 + t,
                               unrot_rect.x1 - r_, unrot_rect.y1 - b)
@@ -211,6 +214,33 @@ def model_from_annot(page: fitz.Page, annot: fitz.Annot, index: int,
         author=info.get("title", "") or "", icon=icon, stamp_image=stamp_image,
         stamp_name=stamp_name, subtype=subtype, read_only=kind == K.OTHER,
     )
+
+
+#: subtypes MuPDF keeps no /Rect for (it derives their box from the geometry)
+_NO_MUPDF_RECT = {"Ink", "Line", "Polygon", "PolyLine", "Highlight", "Underline",
+                  "StrikeOut", "Squiggly"}
+
+
+def _stored_size(doc: fitz.Document, annot: fitz.Annot) -> Optional[Tuple[float, float]]:
+    """Width and height of /Rect as stored in the file."""
+    t, v = doc.xref_get_key(annot.xref, "Rect")
+    if t != "array":
+        return None
+    try:
+        x0, y0, x1, y1 = (float(x) for x in v.strip("[]").split())
+    except ValueError:
+        return None
+    return abs(x1 - x0), abs(y1 - y0)
+
+
+def annot_box(page: fitz.Page, annot: fitz.Annot) -> fitz.Rect:
+    """The annotation's box in unrotated page space, the same on PyMuPDF 1.x
+    and 2.3+. PyMuPDF 2.3 changed ``Annot.rect``: for shapes it now excludes
+    /RD (1.x returned the full /Rect), and for subtypes without a MuPDF rect it
+    warns and falls back to ``Annot.bounds``, which we read directly."""
+    if _subtype(annot) in _NO_MUPDF_RECT and hasattr(annot, "bounds"):
+        return fitz.Rect(annot.bounds)
+    return fitz.Rect(annot.rect)
 
 
 def _rd(doc: fitz.Document, annot: fitz.Annot) -> Optional[Tuple[float, float, float, float]]:
