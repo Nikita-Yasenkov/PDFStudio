@@ -303,6 +303,8 @@ class DocumentView(QWidget):
 
     # ------------------------------------------------------------------ zoom
     def _refit(self) -> None:
+        if self.session.doc.closed:           # a queued refit after close_document()
+            return
         vp = self.canvas.viewport().size()
         if vp.width() < 50 or vp.height() < 50:
             return
@@ -598,6 +600,7 @@ class DocumentView(QWidget):
 
     # -------------------------------------------------------------- closing
     def close_document(self) -> None:
+        self._refit_timer.stop()
         self.search.shutdown()
         self.session.unsubscribe(self._on_session_event)
         self.canvas.dispose()

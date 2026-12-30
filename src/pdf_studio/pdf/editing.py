@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import pymupdf as fitz
 
+from .annotations import annot_box
 from .errors import EditError
 from .models import Color, PlacedObject, Point, Rect, TextStyle, new_object_id
 from .stamps import fit_into
@@ -515,7 +516,7 @@ def image_rects(page: fitz.Page) -> List[Tuple[Rect, int, int]]:
     except Exception:  # noqa: BLE001
         return out
     # images inside annotation appearances (e.g. signatures) aren't page content
-    annot_boxes = [fitz.Rect(a.rect) for a in page.annots()]
+    annot_boxes = [annot_box(page, a) for a in page.annots()]
     for info in infos:
         bbox = fitz.Rect(info.get("bbox", (0, 0, 0, 0)))
         if bbox.is_empty or bbox.is_infinite:
